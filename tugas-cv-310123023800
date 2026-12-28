@@ -1,0 +1,55 @@
+from datetime import datetime
+from pathlib import Path
+from ultralytics import YOLO
+
+# ==========================================================
+# Baris bukti eksekusi
+# ==========================================================
+print("NIM  :", "310123023800")
+print("Waktu:", datetime.now().strftime("%d-%m-%Y %H:%M:%S"))
+
+# Muat model YOLO pretrained (hanya kelas bawaan dataset COCO)
+model = YOLO("yolo11n.pt")
+
+# Pastikan folder foto tersedia
+folder_foto = Path("foto")
+if not folder_foto.exists():
+    print(f"Error: Folder '{folder_foto}' tidak ditemukan.")
+    print("Buat folder 'foto' lalu masukkan 20 foto uji (01.jpg - 20.jpg).")
+    raise SystemExit(1)
+
+# Jalankan deteksi untuk seluruh foto dalam satu kali eksekusi
+# Gambar hasil anotasi disimpan ke folder hasil/
+results = model(str(folder_foto), conf=0.25, save=True, project=".", name="hasil")
+
+# Cetak ringkasan per foto untuk disalin ke tabel Bagian 3 jurnal
+print("\n=== REKAP HASIL DETEKSI (STUDI KASUS 14) ===")
+print("File | Umbrella (jml, avg conf) | Person (jml, avg conf) | Kelas Lain")
+print("-" * 75)
+
+for r in results:
+    nama_file = Path(r.path).name
+    counts = {"umbrella": 0, "person": 0}
+    confs = {"umbrella": [], "person": []}
+    kelas_lain = []
+
+    for box in r.boxes:
+        cls_id = int(box.cls[0])
+        label = model.names[cls_id]
+        conf = float(box.conf[0])
+        if label in counts:
+            counts[label] += 1
+            confs[label].append(conf)
+        else:
+            kelas_lain.append(f"{label}({conf:.2f})")
+
+    avg_u = sum(confs["umbrella"]) / len(confs["umbrella"]) if confs["umbrella"] else 0.0
+    avg_p = sum(confs["person"]) / len(confs["person"]) if confs["person"] else 0.0
+    lain_str = ", ".join(kelas_lain) if kelas_lain else "-"
+
+    print(
+        f"{nama_file} | {counts['umbrella']} ({avg_u:.2f}) | "
+        f"{counts['person']} ({avg_p:.2f}) | {lain_str}"
+    )
+
+print("\nSelesai. Periksa folder 'hasil' untuk gambar beranotasi.")
